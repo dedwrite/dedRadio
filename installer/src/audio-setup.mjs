@@ -27,6 +27,7 @@ export function diagnosticReport({snapshot, spatial, metadata, viceHook, loader,
     const matches = (text, pattern) => [...text.matchAll(pattern)].length;
     const route = /^Route (?:spotify|source)=([0-9]) devices=([0-9]{1,4}) alternatives=([0-9]{1,4}) (?:spotifyOnSink|sourceOnSink)=([01]) (?:otherSpotify|otherSource)=([01])$/m.exec(snapshot);
     const check = /^AudioCheck status=([0-9]{1,3}) hr=([0-9a-f]{8}) played=([0-9]{1,16})$/mi.exec(snapshot);
+    const isolation = /^Isolation mode=([a-z-]+) applied=([01]) baselineMuted=([01])$/mi.exec(snapshot);
     const playback = [...spatial.matchAll(/^(?:Spotify|YTMDesktop|external player) WASAPI -> XAudio2: hr=([0-9a-f]{8}) capture=([0-9]{1,12}) output=([0-9]{1,12})(?= |\r?$)/gmi)].at(-1);
     const loaderErrors = [...loader.matchAll(/SpotifyRadioTrial[^\r\n]{0,100}(?:Windows error|code[=: ]+)\s*([0-9]{1,5})(?![0-9])/gi)]
         .slice(-12).map(result => Number(result[1]));
@@ -51,6 +52,9 @@ export function diagnosticReport({snapshot, spatial, metadata, viceHook, loader,
             lastCaptureHresult: playback ? playback[1] : null,
             lastCapturedPackets: playback ? Number(playback[2]) : null,
             lastSubmittedPackets: playback ? Number(playback[3]) : null,
+            isolationMode: isolation ? isolation[1] : null,
+            isolationApplied: isolation ? isolation[2] === '1' : null,
+            isolationBaselineMuted: isolation ? isolation[3] === '1' : null,
         },
         bridge: {
             connected: metadata.includes('Connected to LARP native radio station.'),

@@ -192,6 +192,7 @@ DWORD desktopSession(IMMDevice* endpoint, HRESULT& failure, const AudioSource& s
 
 #include "AudioRouting.h"
 #include "AudioDiagnostics.h"
+#include "SourceIsolation.h"
 
 HRESULT openProcessCapture(DWORD pid, ComPtr<IAudioClient>& capture) {
     AUDIOCLIENT_ACTIVATION_PARAMS params{};
@@ -254,11 +255,13 @@ HRESULT configureSpotifyCapture(DWORD spotify, const WAVEFORMATEX& format, ComPt
                                2000000, 0, &format, nullptr);
 }
 
-int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const RadioLifetime* game, int& previousStatus,
-                      std::wstring& checkedSink, bool& sinkCaptures, const std::atomic<float>* radioVolume = nullptr) {
+int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const RadioLifetime* game,
+                      SourceIsolation& isolation, int& previousStatus, std::wstring& checkedSink,
+                      bool& sinkCaptures, const std::atomic<float>* radioVolume = nullptr) {
     ComPtr<IMMDeviceEnumerator> devices;
     if (FAILED(CoCreateInstance(__uuidof(MMDeviceEnumerator), nullptr, CLSCTX_INPROC_SERVER,
                                 IID_PPV_ARGS(&devices)))) return 1;
+    isolation.recover(*devices.Get());
     const auto endpoints = routing.inspect(*devices.Get());
     if (!endpoints.sessionsComplete) {
         if (previousStatus != 4) std::printf("Spatial %ls disabled: endpoint sessions could not be verified (%08lx).\n",
@@ -296,6 +299,7 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
         return 3;
     }
     const DWORD spotify = endpoints.targetProcess;
+    isolation.ensure(*devices.Get(), endpoints);
     previousStatus = 0;
     logMixFormat(*devices.Get(), endpoints.output, "output");
     logMixFormat(*devices.Get(), endpoints.sink, "alternate");
@@ -305,6 +309,7 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
     if (SUCCEEDED(status)) status = audio->CreateMasteringVoice(&master, 2, 44100, 0, endpoints.output.c_str());
     if (FAILED(status)) {
         std::printf("Could not open the main Windows output for XAudio2 (%08lx).\n", status);
+        isolation.release("main output unavailable", devices.Get());
         return 4;
     }
     WAVEFORMATEX format{WAVE_FORMAT_PCM, 2, 44100, 176400, 4, 16, 0};
@@ -377,6 +382,11 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
                                         current.sessionsComplete, current.scanError, current.sink != endpoints.sink,
                                         current.output != endpoints.output, !current.targetProcess,
                                         current.targetProcess && current.targetProcess != spotify, !!current.otherProcess, elapsed);
+                                    break;
+                                }
+                                if (!isolation.audit(*routeDevices.Get(), current)) {
+                                    routeValid.store(false, std::memory_order_release);
+                                    std::printf("[diag] route_abort isolation=1 reason=endpoint_ownership_changed\n");
                                     break;
                                 }
                             } while (WaitForSingleObject(stopRouteCheck, 150) == WAIT_TIMEOUT);
@@ -547,6 +557,7 @@ int checkSpotifyRoute(AudioRouting& routing, SpatialBridge* spatial, const Radio
         diagnostics.snapshot(true);
         diagnostics.report();
     }
+    isolation.release("capture ended", devices.Get());
     master->DestroyVoice();
     std::printf("%ls WASAPI -> XAudio2: hr=%08lx capture=%u output=%u energy=%.0f\n",
                 routing.sourceLabel(), status, captured, submitted, energy);
@@ -976,6 +987,8 @@ int main(int argc, char** argv) {
     const auto directory = moduleDirectory();
     if (directory.empty()) return 1;
     const auto ini = directory + L"SpotifyRadio.ini";
+    if ((argc == 4 || argc == 5) && std::string_view(argv[1]) == "--restore-isolated-on-exit")
+        return SourceIsolation::watchdogMain(argc, argv);
     if (argc == 2 && std::string_view(argv[1]) == "--repair-playback-output") {
         if (FAILED(RoInitialize(RO_INIT_MULTITHREADED))) return 35;
         bool repaired = false;
@@ -1062,6 +1075,7 @@ int main(int argc, char** argv) {
         const HANDLE owner = CreateMutexW(nullptr, TRUE, L"Local\\LarpSpotifyAudioRouteOwner");
         if (owner && GetLastError() != ERROR_ALREADY_EXISTS) {
             AudioRouting routing(ini.c_str());
+            SourceIsolation isolation(ini.c_str(), source);
             const spotify_radio::RadioVolumeSetting setting(source.mode);
             std::atomic<float> volume{setting.read(ini.c_str())};
             const folder_radio::ControlInput bindings(ini);
@@ -1073,7 +1087,7 @@ int main(int argc, char** argv) {
             std::wstring checkedSink;
             bool sinkCaptures = false;
             while (game.alive()) {
-                checkSpotifyRoute(routing, spatial, &game, previousStatus, checkedSink, sinkCaptures, &volume);
+                checkSpotifyRoute(routing, spatial, &game, isolation, previousStatus, checkedSink, sinkCaptures, &volume);
                 if (!game.alive(2000)) break;
             }
             if (input.joinable()) input.join();

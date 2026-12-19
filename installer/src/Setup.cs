@@ -18,7 +18,7 @@ using Microsoft.Win32;
 
 [assembly: AssemblyProduct("dedRadio Installer")]
 [assembly: AssemblyTitle("dedRadio Installer")]
-[assembly: AssemblyVersion("2.0.1.1")]
+[assembly: AssemblyVersion("2.0.1.2")]
 [assembly: AssemblyInformationalVersion(Brand.Version)]
 
 sealed class Engine : IDisposable
@@ -719,8 +719,8 @@ sealed class Setup : Form
             audioGuide.Text = T("Use Music folder to choose where to play your files from. To return to Spotify, close the runner and select Spotify above.",
                 "Usa Carpeta de música para elegir de dónde reproducir tus archivos. Para volver a Spotify, cierra el runner y selecciona Spotify arriba.");
         else if (Same(mode, "ytmdesktop"))
-            audioGuide.Text = T("YTMDesktop is selected. Keep it playing on an alternate output that is not your Windows default and cannot be heard. Do not mute the app. Confirm and test this source before opening the runner. Browser tabs are not supported.",
-                "YTMDesktop está seleccionado. Déjalo reproduciendo en una salida alternativa que no sea la predeterminada de Windows y que no se escuche. No silencies la aplicación. Confirma y prueba esta fuente antes de abrir el runner. No se admiten pestañas del navegador.");
+            audioGuide.Text = T("YTMDesktop is selected. Keep it playing on a dedicated alternate output that is not your Windows default. With AutoIsolateSource=1, dedRadio safely mutes that dedicated output only while capturing and restores it on exit; the installer test now verifies audible leakage. Confirm and test this source before opening the runner. Browser tabs are not supported.",
+                "YTMDesktop está seleccionado. Manténlo reproduciendo en una salida alternativa dedicada que no sea la predeterminada de Windows. Con AutoIsolateSource=1, dedRadio silencia de forma segura esa salida dedicada solo durante la captura y la restaura al salir; la prueba del instalador ahora comprueba si hay fuga audible. Confirma y prueba esta fuente antes de abrir el runner. Las pestañas del navegador no son compatibles.");
         else if (external)
             audioGuide.Text = T("An external app is selected in SpotifyRadio.ini. Close the runner before changing the source.",
                 "Hay una aplicación externa seleccionada en SpotifyRadio.ini. Cierra el runner antes de cambiar de fuente.");
@@ -1205,6 +1205,12 @@ sealed class Setup : Form
             case 34: return T("Spotify was captured, but Windows did not play the test. Check the main output.", "Se capturó Spotify, pero Windows no reprodujo la prueba. Revisa la salida principal.");
             case 35: return T("The Spotify Radio helper could not return to the main output. Check its assignment in the Windows mixer.",
                               "El auxiliar de Spotify Radio no pudo volver a la salida principal. Revisa su asignación en el mezclador de Windows.");
+            case 36: return T("The dedicated source output could not be isolated safely. Do not mute the game output; describe this warning when exporting diagnostics.",
+                              "No se pudo aislar de forma segura la salida dedicada de la fuente. No silencies la salida del juego; describe esta advertencia al exportar el diagnóstico.");
+            case 37: return T("Automatic source isolation is disabled. Enable AutoIsolateSource in SpotifyRadio.ini and retry, or mute only the dedicated provider endpoint manually and run the test again.",
+                              "El aislamiento automático de la fuente está desactivado. Activa AutoIsolateSource en SpotifyRadio.ini y vuelve a intentarlo, o silencia manualmente solo la salida dedicada del proveedor y repite la prueba.");
+            case 38: return T("Audio playback succeeded, but the original source endpoint mute state could not be restored. Use Windows volume mixer to check that dedicated endpoint before closing setup.",
+                              "La reproducción de audio funcionó, pero no se pudo restaurar el estado de silencio original de la salida de la fuente. Revisa esa salida dedicada en el mezclador de volumen de Windows antes de cerrar la configuración.");
             default: return T("Audio check failed. See the details or export a diagnostic report.", "Falló la comprobación de audio. Revisa los detalles o exporta un diagnóstico.");
         }
     }

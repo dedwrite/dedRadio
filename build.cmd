@@ -68,6 +68,8 @@ cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-controls.cpp" /link /OU
     echo PlayPausePad=4096
 ) > controls-custom.ini
 .\verify-controls.exe "%CD%\mods\SpotifyRadio.ini" "%CD%\controls-custom.ini" || exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /I "..\src\spatial-radio" "..\tools\verify-isolation.cpp" /link /OUT:verify-isolation.exe || exit /b 1
+.\verify-isolation.exe || exit /b 1
 start "" /wait "mods\SpotifyRadioMetadata.exe" --self-test
 if errorlevel 1 exit /b %ERRORLEVEL%
 if /i not "%~1"=="--verify-audio" exit /b 0

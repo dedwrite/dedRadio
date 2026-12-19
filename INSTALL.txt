@@ -1,14 +1,14 @@
-dedRadio v2.0.1-dedtype.1 — PRE-RELEASE
+dedRadio v2.0.1-dedtype.2 — PRE-RELEASE
 Fork de Spotify Radio por dedtype. Proyecto original: Alex Guale Muñoz y colaboradores.
 Licencia GPL-3.0-or-later. Consulta CREDITS.md, LICENSE y README.md.
 
 ESPAÑOL
 
 Descargar y verificar
-1. Descarga dedRadio-Setup-v2.0.1-dedtype.1.exe y SHA256SUMS.txt desde la
-   versión preliminar v2.0.1-dedtype.1 en github.com/dedwrite/dedRadio/releases.
+1. Descarga dedRadio-Setup-v2.0.1-dedtype.2.exe y SHA256SUMS.txt desde la
+   versión preliminar v2.0.1-dedtype.2 en github.com/dedwrite/dedRadio/releases.
    En PowerShell, ejecuta:
-   Get-FileHash .\dedRadio-Setup-v2.0.1-dedtype.1.exe -Algorithm SHA256
+   Get-FileHash .\dedRadio-Setup-v2.0.1-dedtype.2.exe -Algorithm SHA256
    Compara el resultado con SHA256SUMS.txt antes de ejecutar el instalador.
 2. El instalador NO tiene firma Authenticode de Windows. Windows puede mostrar
    un aviso de SmartScreen o de directiva; verifica primero el SHA-256. La
@@ -17,7 +17,7 @@ Descargar y verificar
 Instalar o actualizar
 1. Cierra el runner y espera a que terminen los auxiliares de dedRadio/Spotify
    Radio. No cierres el juego ni procesos ajenos por la fuerza.
-2. Abre dedRadio-Setup-v2.0.1-dedtype.1.exe. Selecciona la carpeta del runner y,
+2. Abre dedRadio-Setup-v2.0.1-dedtype.2.exe. Selecciona la carpeta del runner y,
    si se solicita, la carpeta del juego con los recursos admitidos.
 3. Elige ViceHook o VISE. Si solo hay uno compatible, puedes usar Detección
    automática. Usa Instalar en una instalación nueva o Actualizar en una
@@ -30,12 +30,18 @@ Instalar o actualizar
    valor predeterminado; StockOnly restringe el inicio a la firma original.
 5. Con el runner cerrado, elige la fuente en el instalador.
    - Spotify: abre Spotify de escritorio y reproduce en Este equipo. En
-     Configurar audio, asigna solo Spotify a una salida alternativa inaudible.
-     Mantén el runner en su salida habitual y pulsa Confirmar y probar.
-   - YTMDesktop: usa la aplicación de escritorio y mantenla sin silenciar.
-     Asígnala manualmente a una salida alternativa inaudible, distinta de la
-     predeterminada, y pulsa Confirmar y probar. Una pestaña del navegador queda
-     fuera de este flujo.
+     Configurar audio, asigna solo Spotify a una salida alternativa dedicada,
+     distinta de la predeterminada y de la salida del runner, y pulsa Confirmar
+     y probar. Con [AudioRouting] AutoIsolateSource=1 (valor predeterminado),
+     dedRadio silencia esa salida mientras está activo y restaura su estado al
+     terminar. No la silencies manualmente antes de la prueba automática.
+   - YTMDesktop: usa la aplicación de escritorio y asígnala manualmente a una
+     salida alternativa dedicada, distinta de la predeterminada y de la del
+     runner. Con AutoIsolateSource=1, dedRadio la aísla y restaura. Si el
+     diagnóstico indica que el aislamiento está bloqueado o lo desactivas,
+     silencia manualmente solo esa salida dedicada en el mezclador de Windows;
+     no silencies el volumen propio de la aplicación ni una salida compartida.
+     Una pestaña del navegador queda fuera de este flujo.
    - Música local: elige una carpeta. Puedes incluir subcarpetas y reproducir
      en orden aleatorio. MP3, FLAC, WAV, M4A, AAC y WMA dependen de los códecs de
      Windows Media Foundation. Esta fuente funciona sin Internet y puede usar
@@ -44,6 +50,22 @@ Instalar o actualizar
    según la fuente. Si varios runners comparten los recursos del juego, el
    instalador puede conservar el logo común. Cambia fuente o cargador con el
    runner cerrado.
+
+Aislamiento de audio y recuperación
+AutoIsolateSource está activado de forma predeterminada. El auxiliar solo puede
+silenciar la salida alternativa confirmada y dedicada de Spotify o YTMDesktop;
+comprueba que no sea la salida del juego ni la predeterminada de Windows, que
+no tenga sesiones activas de otras aplicaciones y que la captura siga recibiendo
+audio. Nunca cambia volúmenes, el dispositivo predeterminado de Windows ni la
+salida del juego. Si no puede aplicarlo con seguridad, muestra un aviso y sigue
+capturando sin silenciar. Para gestionarlo manualmente escribe
+AutoIsolateSource=0 bajo [AudioRouting] con el runner cerrado; el valor ausente
+equivale a 1. El estado original se guarda en SpotifyAudioIsolationRecovery.ini
+y se restaura al liberar la salida o al terminar el auxiliar; un vigilante
+restaura tras una terminación inesperada. Si Windows no permite restaurar
+porque el dispositivo desapareció, reconéctalo sin cambiar su silencio a mano
+y vuelve a abrir el runner. La prueba del instalador verifica el silenciamiento
+y la captura; no certifica silencio acústico mediante micrófono.
 
 Controles experimentales
 Enfoca el juego, abre el selector y selecciona y resalta nuestra estación.
@@ -62,40 +84,48 @@ Desinstalar y restaurar
    No borres manualmente ViceHook, VISE ni otros mods.
 
 Alcance verificado de esta versión preliminar
-- En juego: LarpMoreBetter 0.7.0-experimental con ViceHook 0.13.0 y YTMDesktop,
-  con las optimizaciones de LMB activadas. Se confirmaron la estación YT Music
-  Radio, el audio, el título y el artista en la rueda nativa. La captura real
-  adjunta a la release muestra YT MUSIC RADIO / FOREVER YOUNG / ALPHAVILLE.
-- Pruebas sin interfaz: 261 comprobaciones de firmas de bloqueo; regresión de
+- En juego (revisión anterior): LarpMoreBetter 0.7.0-experimental con ViceHook
+  0.13.0 y YTMDesktop, con las optimizaciones de LMB activadas. Se confirmaron
+  la estación YT Music Radio, el audio, el título y el artista en la rueda
+  nativa. La captura real muestra YT MUSIC RADIO / FOREVER YOUNG / ALPHAVILLE.
+- Aislamiento nuevo: la prueba real con el comprobador reconstruido sobre la
+  salida dedicada de YTMDesktop confirmó estado inicial sin silenciar, captura
+  con salida silenciada (status=0, unos 150,000 fotogramas), restauración del estado
+  y recuperación tras terminación forzada. La opción desactivada devolvió el
+  aviso 37 sin tocar la salida. El recorrido dentro del juego con el auxiliar de
+  producción de esta revisión sigue pendiente de confirmación.
+- Pruebas sin interfaz: comprobaciones de firmas de bloqueo; regresión de
   metadatos (registro de 2.219 ranuras, caché, campos ausentes, Unicode,
-  metadatos parciales y entradas de idioma); identidad y prueba básica de VISE;
-  y pruebas del motor del instalador incluidas en el paquete.
+  metadatos parciales y entradas de idioma); política y estados de aislamiento;
+  identidad y prueba básica de VISE; y pruebas del motor del instalador.
 - No se volvió a probar en vivo VISE sobre LMB, ni Spotify de escritorio, ni
   música local en este fork. La compatibilidad con VISE se compiló y pasó
   comprobaciones unitarias básicas; no se afirma una sesión de juego VISE.
-- La prueba opcional Verify.ps1 con copias temporales no pudo completarse al
-  publicar porque la sesión del juego y sus auxiliares seguían abiertos; no se
-  cerró el juego para forzarla. Consulta docs/Verification-v2.0.1-dedtype.1.md.
+- La prueba opcional Verify.ps1 con copias temporales no pudo completarse en la
+  revisión anterior porque la sesión del juego y sus auxiliares seguían abiertos;
+  no se cerró el juego para forzarla. El detalle de ambas revisiones está en
+  docs/Verification-v2.0.1-dedtype.2.md y en la verificación anterior.
 - Requisitos: Windows x64, recursos originales admitidos, un runner con
   ViceHook o VISE ya instalado. Spotify y YTMDesktop requieren captura por
   proceso de WASAPI (Windows build 20348 o posterior) y una salida alternativa
-  inaudible. Linux y Proton quedan pendientes. La compatibilidad LMB está
+  dedicada; puede silenciarse automáticamente o quedar en silencio manual.
+  Linux y Proton quedan pendientes. La compatibilidad LMB está
   fijada a las identidades probadas; otras compilaciones pueden ser rechazadas.
 
 Licencia y créditos
 dedRadio es un fork independiente de Spotify Radio v2.0.1, no una release oficial
 de upstream. Se conservan los créditos y avisos de licencia originales. El
 código fuente correspondiente a esta compilación está en la etiqueta
-v2.0.1-dedtype.1 y en el archivo de fuentes de la release.
+v2.0.1-dedtype.2 y en el archivo de fuentes de la release.
 GPL-3.0-or-later. Consulta CREDITS.md, LICENSE y README.md.
 
 ENGLISH
 
 Download and verify
-1. Download dedRadio-Setup-v2.0.1-dedtype.1.exe and SHA256SUMS.txt from the
-   v2.0.1-dedtype.1 pre-release at github.com/dedwrite/dedRadio/releases.
+1. Download dedRadio-Setup-v2.0.1-dedtype.2.exe and SHA256SUMS.txt from the
+   v2.0.1-dedtype.2 pre-release at github.com/dedwrite/dedRadio/releases.
    In PowerShell, run:
-   Get-FileHash .\dedRadio-Setup-v2.0.1-dedtype.1.exe -Algorithm SHA256
+   Get-FileHash .\dedRadio-Setup-v2.0.1-dedtype.2.exe -Algorithm SHA256
    Compare the result with SHA256SUMS.txt before running the installer.
 2. The installer has NO Windows Authenticode signature. SmartScreen or policy
    may warn; verify the SHA-256 first. This pre-release is unsigned and is not
@@ -104,7 +134,7 @@ Download and verify
 Install or update
 1. Close the runner and wait for the dedRadio/Spotify Radio helpers to exit.
    Do not force-close the game or unrelated processes.
-2. Open dedRadio-Setup-v2.0.1-dedtype.1.exe. Select the runner folder and, if
+2. Open dedRadio-Setup-v2.0.1-dedtype.2.exe. Select the runner folder and, if
    requested, the game folder with the supported resources.
 3. Choose ViceHook or VISE. Automatic detection is available when exactly one
    compatible loader is installed. Choose Install for a new installation or
@@ -118,11 +148,17 @@ Install or update
    the original stock signature.
 5. Select your source in the installer while the runner is closed.
    - Spotify: open Spotify desktop and play on This computer. Under Set up
-     audio, assign only Spotify to an inaudible alternate output and keep the
-     runner on its normal output. Click Confirm and test.
-   - YTMDesktop: use the desktop app and keep it unmuted. Assign it manually
-     to an inaudible output separate from the Windows default and click Confirm
-     and test. Browser tabs are outside this setup.
+     audio, assign only Spotify to a dedicated alternate output separate from
+     the Windows default and the runner's output, then click Confirm and test.
+     With [AudioRouting] AutoIsolateSource=1 (the default), dedRadio mutes that
+     endpoint while active and restores its original state on release. Do not
+     mute it manually before the automatic test.
+   - YTMDesktop: use the desktop app and assign it manually to a dedicated
+     alternate output separate from the default and the runner's output. With
+     AutoIsolateSource=1, dedRadio isolates and restores it. If the diagnostic
+     says isolation is blocked or you disable it, manually mute only that
+     dedicated endpoint in Windows Volume Mixer; do not mute the app's own
+     volume or a shared output. Browser tabs are outside this setup.
    - Local Music: choose a folder. Shuffle and subfolders are optional.
      MP3, FLAC, WAV, M4A, AAC and WMA support depends on Windows Media
      Foundation codecs. Local playback works offline on the normal output.
@@ -130,6 +166,22 @@ Install or update
    Radio, depending on the source. When runners share game resources, the
    installer may keep their shared logo. Close the runner before changing the
    source or loader.
+
+Audio isolation and recovery
+AutoIsolateSource defaults to on. The helper can mute only the confirmed,
+dedicated alternate endpoint of Spotify or YTMDesktop. It verifies that the
+endpoint is not the game's output or a Windows default, has no active sessions
+from other applications, and still delivers captured audio. It never changes
+volumes, the Windows default device, or the game's output. If it cannot apply
+isolation safely, it logs a warning and keeps capturing without muting. To
+manage this manually, write AutoIsolateSource=0 under [AudioRouting] with the
+runner closed; a missing key means 1. The original state is journaled in
+SpotifyAudioIsolationRecovery.ini and restored when the route releases or the
+helper exits; a watchdog restores it after unexpected helper termination. If
+Windows cannot restore because the device disappeared, reconnect that device
+without changing its mute control manually and reopen the runner. The installer
+test verifies mute state and capture; it is not a microphone-based acoustic
+silence certificate.
 
 Experimental controls
 With the game focused, open the selector and select and highlight the custom
@@ -147,28 +199,36 @@ Uninstall and restore
    VISE or other mods.
 
 Verified scope of this pre-release
-- In game: LarpMoreBetter 0.7.0-experimental with ViceHook 0.13.0 and YTMDesktop,
-  with LMB optimizations enabled. YT Music Radio station, audio, title and
-  artist display in the native wheel were confirmed. The real screenshot
-  attached to the release shows YT MUSIC RADIO / FOREVER YOUNG / ALPHAVILLE.
-- Non-visual tests: 261 lock-signature checks; metadata regression (2,219-slot
+- In game (previous revision): LarpMoreBetter 0.7.0-experimental with ViceHook
+  0.13.0 and YTMDesktop, with LMB optimizations enabled. YT Music Radio station,
+  audio, title and artist display in the native wheel were confirmed. The real
+  screenshot shows YT MUSIC RADIO / FOREVER YOUNG / ALPHAVILLE.
+- New isolation checks: the rebuilt checker on YTMDesktop's live dedicated
+  endpoint confirmed an unmuted baseline, capture with the endpoint muted
+  (status=0, approximately 150,000 captured frames), restoration of the original state, and recovery
+  after forced termination. Opt-out returned warning 37 without touching the
+  endpoint. In-game validation with this revision's production helper remains
+  pending.
+- Non-visual tests: lock-signature checks; metadata regression (2,219-slot
   registry, cache, missing fields, Unicode, partial metadata, locale entries);
-  VISE identity and unit smoke checks; and installer-engine tests embedded in
-  the package.
+  isolation policy/state tests; VISE identity and unit smoke checks; and
+  installer-engine tests embedded in the package.
 - VISE live on LMB, Spotify desktop and local-folder sources were NOT re-tested
   in this fork. VISE was compiled and passed basic unit smoke checks; no live
   VISE game session is claimed.
-- The optional Verify.ps1 fixture run could not complete at publication because
-  the game session and helpers were still running; the game was not closed to
-  force it. See docs/Verification-v2.0.1-dedtype.1.md.
+- The optional Verify.ps1 fixture run could not complete for the previous
+  revision because the game session and helpers were still running; the game
+  was not closed to force it. Details for both revisions are in
+  docs/Verification-v2.0.1-dedtype.2.md and the earlier verification report.
 - Requirements: Windows x64, supported original resources, and an already
   installed ViceHook or VISE runner. Spotify and YTMDesktop require WASAPI
-  process loopback (Windows build 20348 or later) and an inaudible alternate
-  output. Linux/Proton remains deferred. LMB compatibility is pinned to tested
+  process loopback (Windows build 20348 or later) and a dedicated alternate
+  output, automatically isolated or manually muted. Linux/Proton remains
+  deferred. LMB compatibility is pinned to tested
   identities; other builds may be rejected.
 
 License and credits
 dedRadio is an independent fork of Spotify Radio v2.0.1, not an official
 upstream release. Original credits and license notices are retained. The
-source corresponding to this build is at tag v2.0.1-dedtype.1 and in the
+source corresponding to this build is at tag v2.0.1-dedtype.2 and in the
 release source archive. GPL-3.0-or-later. See CREDITS.md, LICENSE and README.md.

@@ -97,15 +97,35 @@ int inventory(IMMDeviceEnumerator& devices, const AudioRouting::Endpoints& route
     return 0; // Inventory also succeeds when the user has not configured audio.
 }
 
-int preview(IMMDeviceEnumerator& devices, AudioRouting& routing, const AudioRouting::Endpoints& route) {
+int preview(IMMDeviceEnumerator& devices, AudioRouting& routing, const AudioRouting::Endpoints& route,
+            const wchar_t* ini) {
     if (const int code = routeStatus(route, routing.source())) return report(code, route.scanError);
+    // The test is meaningful only when the captured playback is the audible
+    // copy. Temporarily mute a proven dedicated source endpoint; never touch an
+    // endpoint shared with another active app, the game output or a default.
+    SourceIsolation isolation(ini, routing.source(), true);
+    const auto lease = isolation.ensure(devices, route);
+    std::printf("Isolation mode=%s applied=%d baselineMuted=%d\n", isolation.decision().mode,
+        lease == SourceIsolation::LeaseState::Applied ? 1 : 0,
+        lease == SourceIsolation::LeaseState::AlreadyMuted ? 1 : 0);
+    if (lease == SourceIsolation::LeaseState::Unsupported) return report(36, route.scanError);
+    if (lease == SourceIsolation::LeaseState::Blocked) {
+        const unsigned code = isolation.decision().action == spotify_radio::IsolationAction::Disabled ? 37u : 36u;
+        return report(code, route.scanError);
+    }
+    const auto finish = [&](int code, HRESULT error = S_OK, UINT64 played = 0) {
+        isolation.release("installer audio test complete", &devices);
+        if (lease == SourceIsolation::LeaseState::Applied && !isolation.releaseSucceeded())
+            return report(38, error, played);
+        return report(code, error, played);
+    };
     ComPtr<IAudioClient> capture;
     ComPtr<IAudioCaptureClient> reader;
     HRESULT hr = openProcessCapture(route.targetProcess, capture);
     if (SUCCEEDED(hr)) hr = capture->Initialize(AUDCLNT_SHAREMODE_SHARED, AUDCLNT_STREAMFLAGS_LOOPBACK,
         2000000, 0, &pcmFormat, nullptr);
     if (SUCCEEDED(hr)) hr = capture->GetService(IID_PPV_ARGS(&reader));
-    if (FAILED(hr)) return report(30, hr);
+    if (FAILED(hr)) return finish(30, hr);
 
     ComPtr<IXAudio2> audio;
     IXAudio2MasteringVoice* master = nullptr;
@@ -177,11 +197,13 @@ int preview(IMMDeviceEnumerator& devices, AudioRouting& routing, const AudioRout
     if (master) master->DestroyVoice();
     if (!result && activeFrames < 2205) result = 33;
     if (!result && state.SamplesPlayed < 2205) result = 34;
-    return report(result, hr, state.SamplesPlayed);
+    return finish(result, hr, state.SamplesPlayed);
 }
 }
 
 int wmain(int argc, wchar_t** argv) {
+    if ((argc == 4 || argc == 5) && std::wstring_view(argv[1]) == L"--restore-isolated-on-exit")
+        return SourceIsolation::watchdogMainWide(argc, argv);
     if (argc != 3) return 2;
     const std::wstring_view action(argv[1]);
     if (action != L"--inventory" && action != L"--preview" && action != L"--confirm") return 2;
@@ -201,7 +223,7 @@ int wmain(int argc, wchar_t** argv) {
                 const auto code = setup_audio::routeStatus(route, routing.source());
                 result = setup_audio::report(confirmed ? 0 : code == 22 || code == 23 || code == 24 ? code : 26,
                                              route.scanError);
-            } else result = setup_audio::preview(*devices.Get(), routing, route);
+            } else result = setup_audio::preview(*devices.Get(), routing, route, argv[2]);
         }
     }
     RoUninitialize();

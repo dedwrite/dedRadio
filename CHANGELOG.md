@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.1-dedtype.2 pre-release
+
+- Fixed duplicated desktop audio for Spotify and YTMDesktop when the music app is routed to a dedicated non-default output. The spatial helper can now automatically mute that source endpoint while dedRadio owns the route, verify that capture continues with the endpoint muted, and restore the original mute state when the route releases.
+- Added conservative endpoint ownership checks: only the confirmed source sink for the active Spotify/YTMDesktop provider is eligible; Windows defaults, the game/output endpoint, shared endpoints with other active application sessions, and unsupported sources are rejected. Volume levels and the Windows default device are never changed. `[AudioRouting] AutoIsolateSource=1` enables the behavior (also the default when the key is absent); `0` opts out for manual isolation. Blocked or disabled isolation logs a warning and keeps capture running without muting.
+- Added crash recovery using a per-endpoint journal, exclusive cross-process endpoint leasing, and a small watchdog spawned from the helper executable. Device loss, route changes, foreign active sessions, and unexpected helper termination trigger restoration or leave a recoverable journal for the next launch.
+- Improved the installer audio check to require verified source-endpoint muting while capture succeeds, report isolation mode/baseline/applied state, and fail with actionable diagnostics when isolation is disabled or blocked rather than treating capture alone as proof against audible leakage.
+- Added source-level isolation policy and recovery tests covering safe mute, already-muted endpoints, disabled operation, foreign sessions, non-dedicated/default endpoints, unsupported sources, restore failures, journal validation, crash recovery, and stale lease handling. Kept TTAS Lock, MPMC Pause, DIV-free Frameheap, metadata refresh, station replacement, and radio controls unchanged.
+- Verified the new isolation path against the live YTMDesktop GoXLR `Music` endpoint with the rebuilt checker: baseline unmuted, capture with the endpoint muted (`status=0` with approximately 150,000 captured frames), then restored; forced checker termination was repaired by the watchdog; opt-out returned warning 37 without touching the endpoint. In-game validation with this revision's production helper is still pending. Updated fork identity to `2.0.1-dedtype.2`.
+
 ## 2.0.1-dedtype.1 pre-release
 
 - Added source-level LarpMoreBetter 0.7.0-experimental compatibility while keeping TTAS Lock, MPMC Pause and DIV-free Frameheap enabled. The fork validates the exact pinned LMB TLS rewrite in the title's separate module, keeps stock byte-for-byte acceptance, preserves native and remaining signature checks, and adds diagnostic rejection detail.

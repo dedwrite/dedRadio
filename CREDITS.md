@@ -24,7 +24,7 @@
 
 | Component | License and source |
 | --- | --- |
-| dedRadio / Spotify Radio | [GPL-3.0-or-later](LICENSE). This repository contains the corresponding modified source and build scripts. Distribute the installer with access to the exact source revision used to build it; the release's source archive corresponds to tag `v2.0.1-dedtype.1`. Upstream copyright and attribution remain with the original authors. |
+| dedRadio / Spotify Radio | [GPL-3.0-or-later](LICENSE). This repository contains the corresponding modified source and build scripts. Distribute the installer with access to the exact source revision used to build it; the release's source archive corresponds to tag `v2.0.1-dedtype.2`. Upstream copyright and attribution remain with the original authors. |
 | VISE SDK interface | MIT, copyright © 2026 letilav0. [Included notice](src/vise-sdk/LICENSE) · [Upstream revision](https://github.com/letilav0/VISE/tree/5c929eb13f1a5c3e1f6fb5b7ed00930ab701686e). |
 | Node.js 26.15.0 private runtime | Copyright Node.js contributors. Its MIT terms and third-party notices ship in full. [Included license](installer/third-party/NODE-LICENSE.txt) · [Node.js source at v26.15.0](https://github.com/nodejs/node/tree/v26.15.0) · [Pinned runtime identity](installer/third-party/Node-runtime.txt). |
 

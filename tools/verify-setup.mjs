@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { authorizeRecoveryGame, configureMusicFolder, configureSource, configureYtmPreferences, configureYtmOptions,
     installationLayout, recoveryPolicy, runSetup } from '../Install.mjs';
 import { digest, SetupTransaction, withLock } from './setup-transaction.mjs';
+import { diagnosticReport } from '../installer/src/audio-setup.mjs';
 
 const project = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtures = path.join(project, 'build');
@@ -768,7 +769,23 @@ else {
                 for (const [name, sha] of options.resourceList) assert.equal(await digest(path.join(fixture.game, name)), sha);
             }
         }
-        console.log('Installer fixtures passed: shared install, update, uninstall, original hashes, foreign edits, Unicode/source/YTM settings, legacy YTM guard, two-way INI backup and interrupted migration recovery.');
+        const audioReport = (snapshot, spatial = '') => diagnosticReport({snapshot, spatial, metadata: '', viceHook: '', loader: '', installed: true, viceHookPresent: true}).audio;
+        const verifiedMute = audioReport('Route source=3 devices=9 alternatives=1 sourceOnSink=1 otherSource=0\r\nIsolation mode=verified-muted applied=1 baselineMuted=0\r\nAudioCheck status=0 hr=00000000 played=149499\r\n');
+        assert.equal(verifiedMute.scanStatus, 0);
+        assert.equal(verifiedMute.isolationMode, 'verified-muted');
+        assert.equal(verifiedMute.isolationApplied, true);
+        assert.equal(verifiedMute.isolationBaselineMuted, false);
+        assert.equal(verifiedMute.lastCapturedPackets, null);
+        assert.equal(verifiedMute.lastSubmittedPackets, null);
+        const disabledIsolation = audioReport('Isolation mode=disabled applied=0 baselineMuted=0\r\nAudioCheck status=37 hr=00000000 played=0\r\n');
+        assert.equal(disabledIsolation.scanStatus, 37);
+        assert.equal(disabledIsolation.isolationApplied, false);
+        assert.equal(disabledIsolation.isolationBaselineMuted, false);
+        const absentIsolation = audioReport('AudioCheck status=0 hr=00000000 played=42\r\n');
+        assert.equal(absentIsolation.isolationMode, null);
+        assert.equal(absentIsolation.isolationApplied, null);
+        assert.equal(absentIsolation.isolationBaselineMuted, null);
+        console.log('Installer fixtures passed: shared install, update, uninstall, original hashes, foreign edits, Unicode/source/YTM settings, legacy YTM guard, two-way INI backup, interrupted migration recovery and audio isolation diagnostics.');
     } finally {
         const resolved = fs.realpathSync(root);
         assert.equal(path.dirname(resolved), fs.realpathSync(fixtures));
