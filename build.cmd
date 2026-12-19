@@ -1,9 +1,23 @@
 @echo off
-setlocal
+setlocal EnableDelayedExpansion
 cd /d "%~dp0"
 
 if not defined VCToolsInstallDir (
-    for /f "usebackq delims=" %%I in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do call "%%I\VC\Auxiliary\Build\vcvars64.bat" >nul
+    set "VSWHERE=!ProgramFiles(x86)!\Microsoft Visual Studio\Installer\vswhere.exe"
+)
+if not defined VCToolsInstallDir (
+    if not exist "!VSWHERE!" (
+        echo Visual Studio Installer vswhere.exe was not found.
+        exit /b 1
+    )
+    for /f "usebackq delims=" %%I in (`"!VSWHERE!" -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath`) do set "VSROOT=%%I"
+)
+if not defined VCToolsInstallDir (
+    if not defined VSROOT (
+        echo Visual Studio C++ x64 build tools were not found.
+        exit /b 1
+    )
+    call "!VSROOT!\VC\Auxiliary\Build\vcvars64.bat" >nul 2>&1
 )
 if /i not "%VSCMD_ARG_TGT_ARCH%"=="x64" (
     echo Run build.cmd from an x64 Native Tools Command Prompt for Visual Studio.
@@ -26,17 +40,19 @@ exit /b %BUILD_RESULT%
 :compile
 rc /nologo /fo SpotifyRadio.res /i "..\assets" "%SOURCES%\common\SpotifyRadio.rc" || exit /b 1
 lib /nologo /machine:x64 "/def:%SOURCES%\radio-trial\ViceHook.def" /out:ViceHook.lib || exit /b 1
-cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD "%SOURCES%\radio-trial\RadioTrial.cpp" ViceHook.lib /link /OUT:mods\zSpotifyRadioTrial.dll xinput.lib winmm.lib user32.lib || exit /b 1
-cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD /DSPOTIFY_VISE "%SOURCES%\radio-trial\RadioTrial.cpp" "%SOURCES%\vise\ViseHost.cpp" /link /OUT:mods\SpotifyRadioVise.asi xinput.lib winmm.lib user32.lib || exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD "%SOURCES%\radio-trial\RadioTrial.cpp" ViceHook.lib /link /OUT:mods\zSpotifyRadioTrial.dll bcrypt.lib xinput.lib winmm.lib user32.lib || exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /O2 /MT /LD /DSPOTIFY_VISE "%SOURCES%\radio-trial\RadioTrial.cpp" "%SOURCES%\vise\ViseHost.cpp" /link /OUT:mods\SpotifyRadioVise.asi bcrypt.lib xinput.lib winmm.lib user32.lib || exit /b 1
 cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "%SOURCES%\spatial-radio\SpatialAudio.cpp" SpotifyRadio.res /link /OUT:mods\SpotifySpatialAudio.exe /SUBSYSTEM:WINDOWS /ENTRY:mainCRTStartup xaudio2.lib mmdevapi.lib ole32.lib runtimeobject.lib mfplat.lib mfreadwrite.lib mfuuid.lib propsys.lib shell32.lib windowscodecs.lib uuid.lib gdi32.lib xinput.lib user32.lib || exit /b 1
 "%DOTNETFX%\csc.exe" /nologo /warnaserror /target:winexe /optimize+ /platform:x64 /out:mods\SpotifyRadioMetadata.exe "/win32icon:..\assets\SpotifyRadio.ico" "/resource:..\assets\SpotifyRadio.png,SpotifyRadio.BrandArtwork" "/r:%WINMD%" "/r:%DOTNETFX%\System.Runtime.dll" "/r:%DOTNETFX%\System.Runtime.WindowsRuntime.dll" "/r:%DOTNETFX%\System.Runtime.InteropServices.WindowsRuntime.dll" /r:System.Windows.Forms.dll /r:System.Drawing.dll "%SOURCES%\radio-trial\MediaCard.cs" "%SOURCES%\radio-trial\RadioDesktop.cs" "%SOURCES%\common\RunnerIdentity.cs" "%SOURCES%\common\Brand.cs" || exit /b 1
 copy /y "..\config\SpotifyRadio.ini" "mods\SpotifyRadio.ini" >nul || exit /b 1
 cl /nologo /EHsc /std:c++17 /O2 /MT "..\tools\verify-vise.cpp" /link /OUT:verify-vise.exe || exit /b 1
-verify-vise.exe || exit /b 1
+.\verify-vise.exe || exit /b 1
+cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-larp-lock.cpp" /link /OUT:verify-larp-lock.exe bcrypt.lib || exit /b 1
+.\verify-larp-lock.exe || exit /b 1
 cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-metadata.cpp" /link /OUT:verify-metadata.exe || exit /b 1
-verify-metadata.exe || exit /b 1
+.\verify-metadata.exe || exit /b 1
 cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-personal-radio.cpp" /link /OUT:verify-personal-radio.exe || exit /b 1
-verify-personal-radio.exe || exit /b 1
+.\verify-personal-radio.exe || exit /b 1
 cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-controls.cpp" /link /OUT:verify-controls.exe || exit /b 1
 (
     echo [Controls]
@@ -51,7 +67,7 @@ cl /nologo /W4 /EHsc /std:c++17 /O2 /MT "..\tools\verify-controls.cpp" /link /OU
     echo PadModifier=512
     echo PlayPausePad=4096
 ) > controls-custom.ini
-verify-controls.exe "%CD%\mods\SpotifyRadio.ini" "%CD%\controls-custom.ini" || exit /b 1
+.\verify-controls.exe "%CD%\mods\SpotifyRadio.ini" "%CD%\controls-custom.ini" || exit /b 1
 start "" /wait "mods\SpotifyRadioMetadata.exe" --self-test
 if errorlevel 1 exit /b %ERRORLEVEL%
 if /i not "%~1"=="--verify-audio" exit /b 0

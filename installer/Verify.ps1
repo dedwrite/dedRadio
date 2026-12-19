@@ -12,7 +12,7 @@ foreach ($name in $paths) {
 }
 function Digest($file) { (Get-FileHash -LiteralPath $file).Hash }
 $original = $paths | ForEach-Object { Digest (Join-Path $game $_) }
-$exe = Join-Path $PSScriptRoot 'dist/SpotifyRadioSetup.exe'
+$exe = Join-Path $PSScriptRoot 'dist/dedRadioSetup.exe'
 $assembly = [Reflection.Assembly]::LoadFrom($exe)
 $driver = [Activator]::CreateInstance($assembly.GetType('Engine'), $true)
 $processSource = Join-Path $work 'ProcessFixture.cs'

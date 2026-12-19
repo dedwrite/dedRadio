@@ -1,1 +1,1 @@
-An immersive in-game radio mod featuring Spotify, YouTube Music, local music, real-time native metadata, spatial audio, headphones and portable radios. Supports ViceHook and VISE.
+dedRadio is a compatibility-focused fork of Spotify Radio for LarpMoreBetter 0.7.0: native YT Music title/artist display and adaptive lock validation with TTAS optimizations kept enabled. GPL-3.0-or-later. Pre-release.

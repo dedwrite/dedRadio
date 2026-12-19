@@ -1,5 +1,14 @@
 # Changelog
 
+## 2.0.1-dedtype.1 pre-release
+
+- Added source-level LarpMoreBetter 0.7.0-experimental compatibility while keeping TTAS Lock, MPMC Pause and DIV-free Frameheap enabled. The fork validates the exact pinned LMB TLS rewrite in the title's separate module, keeps stock byte-for-byte acceptance, preserves native and remaining signature checks, and adds diagnostic rejection detail.
+- Added bounded large-registry recovery for native YT Music title and artist slots, validated index caching, missing-field throttling and stale-metadata clearing. Existing refresh triggers, Unicode text, partial metadata and single-line fallback are retained without adding a polling loop.
+- Updated installer and VISE identity to `dedRadio` version `2.0.1-dedtype.1`; kept original managed filenames and upstream credits/licensing.
+- Hardened build and installer verification scripts for standard Visual Studio paths and environments with `NoDefaultCurrentDirectoryInExePath` enabled.
+- Verified in game on LMB 0.7.0-experimental with ViceHook and YTMDesktop, with optimizations enabled, station/audio replacement and native title/artist display. Added 261 lock-layout checks and expanded metadata/installer regression coverage. VISE live session, Spotify/local re-test and code-signing remain outside the verified scope of this pre-release.
+- Fork maintained by **dedtype**, based on upstream Spotify Radio v2.0.1 commit `59fe9a92078aae80eda15dc1dcff507d6591b78e`.
+
 ## 2.0.1
 
 - Apply the source’s artwork with the runner closed and show Spotify Radio, YT Music Radio, or Local Music Radio in the native selector. Preserve shared artwork and verified original-resource backups.

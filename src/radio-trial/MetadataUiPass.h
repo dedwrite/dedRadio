@@ -4,6 +4,12 @@
 constexpr uintptr_t passRva = 0x530d5e0;
 using LayoutPass = void (*)(uintptr_t);
 LayoutPass originalPass = nullptr;
+// Defensive bound only. PR #5's 512-entry limit predates LMB 0.7.0, whose live
+// wheel registry contained 2219 entries. Recovery is cached and negative
+// results are rate-limited below, so this is not paid on every layout pass.
+constexpr uint32_t legacyRecoverySlots = 512;
+constexpr uint32_t maxRecoverSlots = 16384;
+constexpr ULONGLONG recoveryBackoffMs = 1000;
 std::atomic<LONG> pendingSequence{0};
 std::atomic<unsigned> refreshEpoch{0};
 std::atomic<bool> menuRebound{false};
@@ -86,15 +92,38 @@ struct LiveField {
 };
 
 LiveField recoverField(LiveRegistry registry, uint32_t name) {
-    // Match PR #5: the bound limits discovery scans, not verified index lookups.
-    if (registry.count > 512) return {0, UINT32_MAX, "scan-limit"};
+    if (registry.count > maxRecoverSlots) return {0, UINT32_MAX, "scan-limit"};
+    struct MissMemo {
+        uintptr_t slots = 0;
+        uint32_t count = 0;
+        uint32_t name = 0;
+        ULONGLONG retryAt = 0;
+    };
+    static thread_local MissMemo misses[3]{};
+    const size_t memoIndex = name == mediaTitle ? 0 : name == songTitle ? 1 : 2;
+    auto& miss = misses[memoIndex];
+    const auto now = GetTickCount64();
+    // Keep the original cadence for the registry sizes the upstream mod already
+    // supported. Only larger live registries need miss backoff as well as the
+    // wider discovery bound.
+    const bool useBackoff = registry.count > legacyRecoverySlots;
+    // A genuinely absent field must not turn each 250 ms layout retry into a
+    // full-table scan. A notification supplies the index immediately; this
+    // bounded miss cache only covers passive discovery while the shape is unchanged.
+    if (useBackoff && miss.slots == registry.slots && miss.count == registry.count &&
+        miss.name == name && now < miss.retryAt) return {};
     LiveField found{};
     for (uint32_t i = 0; i < registry.count; ++i) {
         const auto widget = liveText(registry, i, name);
         if (!widget) continue;
-        if (found.widget) return {0, UINT32_MAX, "ambiguous"};
+        if (found.widget) {
+            miss = {};
+            return {0, UINT32_MAX, "ambiguous"};
+        }
         found = {widget, i, "recovered"};
     }
+    if (found.widget) miss = {};
+    else if (useBackoff) miss = {registry.slots, registry.count, name, now + recoveryBackoffMs};
     return found;
 }
 
@@ -204,6 +233,11 @@ void refreshTrack(uintptr_t context, const DesktopBridge* bridge, LONG sequence,
     portable_ui::observeLayout(GetTickCount64());
     const auto title = resolveField(registry, titleIndex.load(std::memory_order_relaxed), songTitle);
     auto artist = resolveField(registry, artistIndex.load(std::memory_order_relaxed), artistName);
+    // Record successfully recovered slots as well as slots learned from native
+    // property notifications. The next refresh then takes the O(1) indexed
+    // validation path instead of recovering the same widgets again.
+    if (title.widget) titleIndex.store(title.index, std::memory_order_release);
+    if (artist.widget) artistIndex.store(artist.index, std::memory_order_release);
     if (!title.widget) {
         traceLayout(TracePoint::MissingTitle, sequence, "title unresolved", registry, label, title, artist);
         return;
@@ -249,6 +283,7 @@ void refreshTrack(uintptr_t context, const DesktopBridge* bridge, LONG sequence,
             return;
         }
         artist = resolveField(registry, artist.index, artistName);
+        if (artist.widget) artistIndex.store(artist.index, std::memory_order_release);
         if ((!artist.widget && std::strcmp(artist.status, "missing")) || (artist.widget != 0) == single) {
             traceLayout(TracePoint::WidgetChanged, sequence, "artist changed during title binding", registry,
                 label, title, artist);

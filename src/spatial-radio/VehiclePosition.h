@@ -32,11 +32,16 @@ Result call(uint64_t id, Cells... args) {
     return result;
 }
 
-inline bool available() {
-    for (const auto id : {usingVehicle, exists, coords, hasRadio, player})
-        if (!nativeExists(id)) return false;
-    return true;
+inline const char* missingNative() {
+    if (!nativeExists(usingVehicle)) return "GET_VEHICLE_PED_IS_USING";
+    if (!nativeExists(exists)) return "DOES_ENTITY_EXIST";
+    if (!nativeExists(coords)) return "GET_ENTITY_COORDS";
+    if (!nativeExists(hasRadio)) return "DOES_VEHICLE_HAVE_RADIO";
+    if (!nativeExists(player)) return "PLAYER_PED_ID";
+    return nullptr;
 }
+
+inline bool available() { return missingNative() == nullptr; }
 
 class Emitter {
 public:

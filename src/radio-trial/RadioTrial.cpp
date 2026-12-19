@@ -8,6 +8,7 @@
 #include <cstring>
 #include <intrin.h>
 #include <thread>
+#include "LarpLock.h"
 
 #ifdef SPOTIFY_VISE
 #define RADIO_IMPORT
@@ -58,6 +59,7 @@ constexpr uintptr_t managerGlobal = 0xab5cdf8;
 constexpr uintptr_t nativeLock = 0xaad44e0;
 constexpr uintptr_t enterLockCode = 0x4b40;
 constexpr uintptr_t leaveLockCode = 0x4d9dab0;
+constexpr uintptr_t mpmcPopEntry = 0x4d9da60;
 constexpr uintptr_t stationAllocator = 0x4f97130;
 constexpr uintptr_t stationConstructor = 0x1984410;
 constexpr uintptr_t stationInitializer = 0x242ecb0;
@@ -93,25 +95,91 @@ bool matches(uintptr_t address, const uint8_t (&wanted)[N]) {
     return read(address, actual) && std::memcmp(actual, wanted, N) == 0;
 }
 
+template <size_t N>
+bool requireSignature(const char* name, uintptr_t address, const uint8_t (&wanted)[N]) {
+    if (matches(address, wanted)) return true;
+    char message[256]{};
+    std::snprintf(message, sizeof(message),
+                  "[SpotifyRadio] Validation failed: signature %s at game+0x%llx did not match.",
+                  name, static_cast<unsigned long long>(address));
+    logLine(message);
+    return false;
+}
+
+bool requireNative(const char* name, uint64_t id) {
+    if (nativeExists(id)) return true;
+    char message[256]{};
+    std::snprintf(message, sizeof(message),
+                  "[SpotifyRadio] Validation failed: nativeExists rejected %s.",
+                  name);
+    logLine(message);
+    return false;
+}
+
 #include "MetadataPreview.h"
 #include "NativeMetadata.h"
 
-bool supported(uintptr_t base) {
+bool compatibleLock(uintptr_t base, HMODULE module) {
+    const uintptr_t entry = base + enterLockCode;
+    if (matches(entry, larp_lock::kStockLockEntry)) {
+        logLine("[RadioTTAS] Stock title lock signature accepted.");
+        return true;
+    }
+
+    const auto directory = moduleDirectory(module);
+    if (directory.empty()) {
+        logLine("[RadioTTAS] Non-stock lock rejected: plugin directory is unavailable.");
+        return false;
+    }
+    const auto ini = directory + L"SpotifyRadio.ini";
+    if (const auto reason = larp_lock::rejection(base, entry, base + mpmcPopEntry, ini.c_str())) {
+        logLine(reason);
+        return false;
+    }
+    logLine("[RadioTTAS] Verified LarpMoreBetter 0.7.0-experimental TTAS lock, MPMC-pause queue, and static-TLS rewrite (pinned x86-64-v3).");
+    return true;
+}
+
+bool supported(uintptr_t base, HMODULE module) {
     constexpr uint8_t count[]{0x48,0x8b,0x05,0x61,0x4a,0xf5,0x05,0x8b,0x80,0x64,0x09,0,0,0xc3};
     constexpr uint8_t lookup[]{0x39,0x91,0x40,0x08,0,0,0x76,0x08,0x89,0xd0,0x48,0x8b,0x44,0xc1,0x40,0xc3,0x31,0xc0,0xc3};
     constexpr uint8_t allocate[]{0xba,0x10,0,0,0,0xe9,0x36,0x50,0xe0,0xff};
     constexpr uint8_t construct[]{0x41,0x56,0x56,0x57,0x53,0x48,0x83,0xec,0x38,0xc5,0xf8,0x29,0x74,0x24,0x20,0x48,0x89,0xd7,0x48,0x89,0xce,0xe8};
     constexpr uint8_t initialize[]{0x41,0x57,0x41,0x56,0x41,0x54,0x56,0x57,0x55,0x53,0x48,0x81,0xec,0x80,0,0,0,0xc5,0xf9,0x7f,0x7c,0x24,0x70,0xc5};
     constexpr uint8_t append[]{0x48,0x63,0x87,0x40,0x08,0,0,0x8d,0x48,0x01,0x89,0x8f,0x40,0x08,0,0,0x4c,0x89,0x64,0xc7,0x40};
-    constexpr uint8_t enter[]{0x41,0x57,0x41,0x56,0x56,0x57,0x55,0x53,0x48,0x83,0xec,0x28,0x8b,0x69,0x1c,0x48};
     constexpr uint8_t leave[]{0x48,0x8b,0x01,0xff,0x49,0x10,0x75,0x2a,0x49,0xb8,0,0,0,0,0xff,0xff};
-    return base && getGameVersion() == xboxBuild &&
-        matches(base + 0x4c08390, count) && matches(base + 0x5335960, lookup) &&
-        matches(base + stationAllocator, allocate) && matches(base + stationConstructor, construct) &&
-        matches(base + stationInitializer, initialize) && matches(base + 0x19843c9, append) &&
-        matches(base + enterLockCode, enter) && matches(base + leaveLockCode, leave) &&
-        nativeExists(countNative) && nativeExists(indexNative) && nativeExists(nameNative) &&
-        nativeExists(retuningNative) && nativeExists(pedNative) && nativeExists(seatedNative);
+    if (!base) {
+        logLine("[SpotifyRadio] Validation failed: game title base is unavailable.");
+        return false;
+    }
+    const uint32_t version = getGameVersion();
+    if (version != xboxBuild) {
+        char message[192]{};
+        std::snprintf(message, sizeof(message),
+                      "[SpotifyRadio] Validation failed: game build %u does not match expected %u.",
+                      version, xboxBuild);
+        logLine(message);
+        return false;
+    }
+    // Evaluate every check so a log identifies all failed validations in one
+    // startup, rather than stopping at whichever happened to be tested first.
+    bool signaturesOk = requireSignature("radio station count", base + 0x4c08390, count);
+    signaturesOk = requireSignature("radio station lookup", base + 0x5335960, lookup) && signaturesOk;
+    signaturesOk = requireSignature("radio station allocator", base + stationAllocator, allocate) && signaturesOk;
+    signaturesOk = requireSignature("radio station constructor", base + stationConstructor, construct) && signaturesOk;
+    signaturesOk = requireSignature("radio station initializer", base + stationInitializer, initialize) && signaturesOk;
+    signaturesOk = requireSignature("radio station append", base + 0x19843c9, append) && signaturesOk;
+    const bool lockOk = compatibleLock(base, module);
+    signaturesOk = requireSignature("critical-lock leave thunk", base + leaveLockCode, leave) && signaturesOk;
+    if (!signaturesOk || !lockOk) return false;
+
+    bool nativesOk = requireNative("radio station count", countNative);
+    nativesOk = requireNative("radio station index", indexNative) && nativesOk;
+    nativesOk = requireNative("radio station name", nameNative) && nativesOk;
+    nativesOk = requireNative("radio retuning state", retuningNative) && nativesOk;
+    nativesOk = requireNative("player ped", pedNative) && nativesOk;
+    nativesOk = requireNative("seated state", seatedNative) && nativesOk;
+    return nativesOk;
 }
 
 #include "PauseSignal.h"
@@ -279,8 +347,11 @@ bool receiverSupported(uintptr_t base) {
     constexpr uint8_t receiver[]{0x0f,0xb6,0x41,0x30,0x49,0x89,0xc8,0x83,0xf8,0x02,0x75,0x08};
     constexpr uint8_t enabled[]{0x8a,0x80,0xd7,0x03,0,0};
     constexpr uint8_t station[]{0x48,0x8b,0x80,0xc0,0x01,0,0,0x48,0x85,0xc0};
-    return matches(base + resolveRadioEntity, entity) && matches(base + resolveEntityReceiver, receiver) &&
-           matches(base + 0x4c083d2, enabled) && matches(base + 0x4c087fe, station);
+    bool ok = requireSignature("resolve radio entity", base + resolveRadioEntity, entity);
+    ok = requireSignature("resolve entity receiver", base + resolveEntityReceiver, receiver) && ok;
+    ok = requireSignature("receiver enabled query", base + 0x4c083d2, enabled) && ok;
+    ok = requireSignature("station metadata accessor", base + 0x4c087fe, station) && ok;
+    return ok;
 }
 
 bool vehicleRadioPowerSupported(uintptr_t base) {
@@ -745,7 +816,20 @@ void requestRadioStop() {
 void runRadio(HMODULE module) {
     const DWORD pid = GetCurrentProcessId();
     const auto base = reinterpret_cast<uintptr_t>(getGameBase());
-    if (!supported(base) || !vehicle_position::available() || !receiverSupported(base)) {
+    if (!supported(base, module)) {
+        logLine("[SpotifyRadio] Required build signatures or natives are unavailable.");
+        return;
+    }
+    if (const char* missing = vehicle_position::missingNative()) {
+        char message[256]{};
+        std::snprintf(message, sizeof(message),
+                      "[SpotifyRadio] Validation failed: nativeExists rejected vehicle-position native %s.",
+                      missing);
+        logLine(message);
+        logLine("[SpotifyRadio] Required build signatures or natives are unavailable.");
+        return;
+    }
+    if (!receiverSupported(base)) {
         logLine("[SpotifyRadio] Required build signatures or natives are unavailable.");
         return;
     }

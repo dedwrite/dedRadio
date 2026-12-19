@@ -1,30 +1,46 @@
-SPOTIFY RADIO v2.0.1
+dedRadio v2.0.1-dedtype.1 — PRE-RELEASE
+Fork de Spotify Radio por dedtype. Proyecto original: Alex Guale Muñoz y colaboradores.
+Licencia GPL-3.0-or-later. Consulta CREDITS.md, LICENSE y README.md.
 
 ESPAÑOL
 
+Descargar y verificar
+1. Descarga dedRadio-Setup-v2.0.1-dedtype.1.exe y SHA256SUMS.txt desde la
+   versión preliminar v2.0.1-dedtype.1 en github.com/dedwrite/dedRadio/releases.
+   En PowerShell, ejecuta:
+   Get-FileHash .\dedRadio-Setup-v2.0.1-dedtype.1.exe -Algorithm SHA256
+   Compara el resultado con SHA256SUMS.txt antes de ejecutar el instalador.
+2. El instalador NO tiene firma Authenticode de Windows. Windows puede mostrar
+   un aviso de SmartScreen o de directiva; verifica primero el SHA-256. La
+   versión preliminar no está firmada. No se ha publicado como versión estable.
+
 Instalar o actualizar
-1. Descarga SpotifyRadio-v2.0.1.zip. En PowerShell, ejecuta
-   Get-FileHash .\SpotifyRadio-v2.0.1.zip -Algorithm SHA256
-   y compara el resultado con SpotifyRadio-v2.0.1.zip.sha256. Extrae el ZIP.
-2. Cierra el runner y espera a que se cierren los auxiliares de Spotify Radio.
-   Abre SpotifyRadioSetup.exe. Selecciona la carpeta del runner y, si se
-   solicita, la carpeta del juego con los recursos admitidos.
+1. Cierra el runner y espera a que terminen los auxiliares de dedRadio/Spotify
+   Radio. No cierres el juego ni procesos ajenos por la fuerza.
+2. Abre dedRadio-Setup-v2.0.1-dedtype.1.exe. Selecciona la carpeta del runner y,
+   si se solicita, la carpeta del juego con los recursos admitidos.
 3. Elige ViceHook o VISE. Si solo hay uno compatible, puedes usar Detección
    automática. Usa Instalar en una instalación nueva o Actualizar en una
    existente. Para migrar, selecciona el otro cargador y pulsa Cambiar cargador.
-4. Con el runner cerrado, elige la fuente en el instalador.
+4. Mantén activadas las optimizaciones de LMB (TTAS Lock, MPMC Pause y
+   DIV-free Frameheap). La compatibilidad con LMB 0.7.0 está validada para las
+   identidades concretas de esta versión; no edites ni sustituyas archivos del
+   juego o del cargador para forzar otro diseño. Un diseño desconocido se
+   rechaza con diagnóstico. [Compatibility] SpinlockCompatibility=Auto es el
+   valor predeterminado; StockOnly restringe el inicio a la firma original.
+5. Con el runner cerrado, elige la fuente en el instalador.
    - Spotify: abre Spotify de escritorio y reproduce en Este equipo. En
      Configurar audio, asigna solo Spotify a una salida alternativa inaudible.
      Mantén el runner en su salida habitual y pulsa Confirmar y probar.
    - YTMDesktop: usa la aplicación de escritorio y mantenla sin silenciar.
-     Asígnala a una salida alternativa inaudible, distinta de la predeterminada,
-     y pulsa Confirmar y probar. Una pestaña del navegador queda fuera de este
-     flujo.
+     Asígnala manualmente a una salida alternativa inaudible, distinta de la
+     predeterminada, y pulsa Confirmar y probar. Una pestaña del navegador queda
+     fuera de este flujo.
    - Música local: elige una carpeta. Puedes incluir subcarpetas y reproducir
      en orden aleatorio. MP3, FLAC, WAV, M4A, AAC y WMA dependen de los códecs de
      Windows Media Foundation. Esta fuente funciona sin Internet y puede usar
      la salida de audio habitual.
-5. Abre el runner y sintoniza Spotify Radio, YT Music Radio o Local Music Radio,
+6. Abre el runner y sintoniza Spotify Radio, YT Music Radio o Local Music Radio,
    según la fuente. Si varios runners comparten los recursos del juego, el
    instalador puede conservar el logo común. Cambia fuente o cargador con el
    runner cerrado.
@@ -33,7 +49,8 @@ Controles experimentales
 Enfoca el juego, abre el selector y selecciona y resalta nuestra estación.
 J o Cuadrado/X retrocede una pista. L o Círculo/B avanza una pista.
 Ctrl+Alt+K alterna reproducción y pausa. Puedes ajustar o desactivar las
-asignaciones en [Controls] de SpotifyRadio.ini.
+asignaciones en [Controls] de SpotifyRadio.ini. Los controles pueden responder
+tarde o perder una pulsación.
 
 Desinstalar y restaurar
 1. Cierra el runner y sus auxiliares. En el instalador, selecciona la misma
@@ -42,58 +59,116 @@ Desinstalar y restaurar
    la última instalación registrada deja de usarlos y los respaldos se
    verifican. Si falta el manifiesto o hay un aviso de integridad o titularidad,
    conserva los respaldos y revisa los detalles antes de modificar recursos.
+   No borres manualmente ViceHook, VISE ni otros mods.
 
-Requisitos y validación
-El instalador incluye su runtime. Usa Windows x64, recursos admitidos y un
-cargador ya instalado. Spotify y YTMDesktop requieren captura por proceso de
-WASAPI, disponible desde la compilación 20348 de Windows. Las tres fuentes se
-probaron con ViceHook y VISE en VODKA. Linux y Proton quedan pendientes.
+Alcance verificado de esta versión preliminar
+- En juego: LarpMoreBetter 0.7.0-experimental con ViceHook 0.13.0 y YTMDesktop,
+  con las optimizaciones de LMB activadas. Se confirmaron la estación YT Music
+  Radio, el audio, el título y el artista en la rueda nativa. La captura real
+  adjunta a la release muestra YT MUSIC RADIO / FOREVER YOUNG / ALPHAVILLE.
+- Pruebas sin interfaz: 261 comprobaciones de firmas de bloqueo; regresión de
+  metadatos (registro de 2.219 ranuras, caché, campos ausentes, Unicode,
+  metadatos parciales y entradas de idioma); identidad y prueba básica de VISE;
+  y pruebas del motor del instalador incluidas en el paquete.
+- No se volvió a probar en vivo VISE sobre LMB, ni Spotify de escritorio, ni
+  música local en este fork. La compatibilidad con VISE se compiló y pasó
+  comprobaciones unitarias básicas; no se afirma una sesión de juego VISE.
+- La prueba opcional Verify.ps1 con copias temporales no pudo completarse al
+  publicar porque la sesión del juego y sus auxiliares seguían abiertos; no se
+  cerró el juego para forzarla. Consulta docs/Verification-v2.0.1-dedtype.1.md.
+- Requisitos: Windows x64, recursos originales admitidos, un runner con
+  ViceHook o VISE ya instalado. Spotify y YTMDesktop requieren captura por
+  proceso de WASAPI (Windows build 20348 o posterior) y una salida alternativa
+  inaudible. Linux y Proton quedan pendientes. La compatibilidad LMB está
+  fijada a las identidades probadas; otras compilaciones pueden ser rechazadas.
+
+Licencia y créditos
+dedRadio es un fork independiente de Spotify Radio v2.0.1, no una release oficial
+de upstream. Se conservan los créditos y avisos de licencia originales. El
+código fuente correspondiente a esta compilación está en la etiqueta
+v2.0.1-dedtype.1 y en el archivo de fuentes de la release.
+GPL-3.0-or-later. Consulta CREDITS.md, LICENSE y README.md.
 
 ENGLISH
 
+Download and verify
+1. Download dedRadio-Setup-v2.0.1-dedtype.1.exe and SHA256SUMS.txt from the
+   v2.0.1-dedtype.1 pre-release at github.com/dedwrite/dedRadio/releases.
+   In PowerShell, run:
+   Get-FileHash .\dedRadio-Setup-v2.0.1-dedtype.1.exe -Algorithm SHA256
+   Compare the result with SHA256SUMS.txt before running the installer.
+2. The installer has NO Windows Authenticode signature. SmartScreen or policy
+   may warn; verify the SHA-256 first. This pre-release is unsigned and is not
+   presented as a stable release.
+
 Install or update
-1. Download SpotifyRadio-v2.0.1.zip. In PowerShell, run
-   Get-FileHash .\SpotifyRadio-v2.0.1.zip -Algorithm SHA256
-   and compare the result with SpotifyRadio-v2.0.1.zip.sha256. Extract the ZIP.
-2. Close the runner and wait for the Spotify Radio helpers to exit. Open
-   SpotifyRadioSetup.exe. Select the runner folder and, if requested, the
-   game folder with the supported resources.
-3. Choose ViceHook or VISE. Automatic detection is available when exactly
-   one compatible loader is installed. Choose Install for a new installation
-   or Update for an existing one. To migrate, select the other loader and
-   click Change loader.
-4. Select your source in the installer while the runner is closed.
+1. Close the runner and wait for the dedRadio/Spotify Radio helpers to exit.
+   Do not force-close the game or unrelated processes.
+2. Open dedRadio-Setup-v2.0.1-dedtype.1.exe. Select the runner folder and, if
+   requested, the game folder with the supported resources.
+3. Choose ViceHook or VISE. Automatic detection is available when exactly one
+   compatible loader is installed. Choose Install for a new installation or
+   Update for an existing one. To migrate, select the other loader and click
+   Change loader.
+4. Keep LMB's TTAS Lock, MPMC Pause and DIV-free Frameheap optimizations enabled.
+   LMB 0.7.0 compatibility is validated for the pinned identities of this
+   release; do not edit or replace game or loader files to force another layout.
+   An unknown layout is rejected with diagnostics. The default is
+   [Compatibility] SpinlockCompatibility=Auto; StockOnly restricts startup to
+   the original stock signature.
+5. Select your source in the installer while the runner is closed.
    - Spotify: open Spotify desktop and play on This computer. Under Set up
      audio, assign only Spotify to an inaudible alternate output and keep the
      runner on its normal output. Click Confirm and test.
-   - YTMDesktop: use the desktop app and keep it unmuted. Assign it to an
-     inaudible output separate from the Windows default and click Confirm
+   - YTMDesktop: use the desktop app and keep it unmuted. Assign it manually
+     to an inaudible output separate from the Windows default and click Confirm
      and test. Browser tabs are outside this setup.
    - Local Music: choose a folder. Shuffle and subfolders are optional.
-     MP3, FLAC, WAV, M4A, AAC, and WMA support depends on Windows Media
+     MP3, FLAC, WAV, M4A, AAC and WMA support depends on Windows Media
      Foundation codecs. Local playback works offline on the normal output.
-5. Open the runner and tune to Spotify Radio, YT Music Radio, or Local Music
+6. Open the runner and tune to Spotify Radio, YT Music Radio, or Local Music
    Radio, depending on the source. When runners share game resources, the
-   installer may keep their shared logo. Close the runner before changing
-   the source or loader.
+   installer may keep their shared logo. Close the runner before changing the
+   source or loader.
 
 Experimental controls
 With the game focused, open the selector and select and highlight the custom
-station. Press J or Square/X for the previous track and L or Circle/B for
-the next track. Ctrl+Alt+K toggles playback. Change or disable assignments
-under [Controls] in SpotifyRadio.ini.
+station. Press J or Square/X for the previous track and L or Circle/B for the
+next track. Ctrl+Alt+K toggles playback. Change or disable assignments under
+[Controls] in SpotifyRadio.ini. Controls may respond late or miss an input.
 
 Uninstall and restore
-1. Close the runner and its helpers. Open the installer, select the same
-   runner folder, and click Uninstall.
-2. Setup keeps the INI and restores verified original resources after the
-   last registered installation stops using them. If the manifest is missing
-   or setup reports an integrity or ownership warning, keep the backups and
-   review the details before modifying resources.
+1. Close the runner and its helpers. Open the installer, select the same runner
+   folder, and click Uninstall.
+2. Setup keeps the INI and restores verified original resources after the last
+   registered installation stops using them. If the manifest is missing or
+   setup reports an integrity or ownership warning, keep the backups and review
+   the details before modifying resources. Do not manually remove ViceHook,
+   VISE or other mods.
 
-Requirements and validation
-Setup includes its runtime. Use Windows x64, supported resources, and a
-loader already installed. Spotify and YTMDesktop require WASAPI process
-loopback, available starting with Windows build 20348. All three sources
-were tested with ViceHook and VISE in VODKA. Linux and Proton support is
-deferred.
+Verified scope of this pre-release
+- In game: LarpMoreBetter 0.7.0-experimental with ViceHook 0.13.0 and YTMDesktop,
+  with LMB optimizations enabled. YT Music Radio station, audio, title and
+  artist display in the native wheel were confirmed. The real screenshot
+  attached to the release shows YT MUSIC RADIO / FOREVER YOUNG / ALPHAVILLE.
+- Non-visual tests: 261 lock-signature checks; metadata regression (2,219-slot
+  registry, cache, missing fields, Unicode, partial metadata, locale entries);
+  VISE identity and unit smoke checks; and installer-engine tests embedded in
+  the package.
+- VISE live on LMB, Spotify desktop and local-folder sources were NOT re-tested
+  in this fork. VISE was compiled and passed basic unit smoke checks; no live
+  VISE game session is claimed.
+- The optional Verify.ps1 fixture run could not complete at publication because
+  the game session and helpers were still running; the game was not closed to
+  force it. See docs/Verification-v2.0.1-dedtype.1.md.
+- Requirements: Windows x64, supported original resources, and an already
+  installed ViceHook or VISE runner. Spotify and YTMDesktop require WASAPI
+  process loopback (Windows build 20348 or later) and an inaudible alternate
+  output. Linux/Proton remains deferred. LMB compatibility is pinned to tested
+  identities; other builds may be rejected.
+
+License and credits
+dedRadio is an independent fork of Spotify Radio v2.0.1, not an official
+upstream release. Original credits and license notices are retained. The
+source corresponding to this build is at tag v2.0.1-dedtype.1 and in the
+release source archive. GPL-3.0-or-later. See CREDITS.md, LICENSE and README.md.

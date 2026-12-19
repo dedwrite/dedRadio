@@ -3,7 +3,7 @@ param(
     [string]$Node = (Get-Command node.exe).Source,
     [string]$TestTempRoot = $PSScriptRoot,
     [ValidatePattern('^[a-zA-Z0-9][a-zA-Z0-9._-]*\.exe$')]
-    [string]$OutputName = 'SpotifyRadioSetup.exe',
+    [string]$OutputName = 'dedRadioSetup.exe',
     [switch]$VerifyAudio,
     [string]$PreserveReleaseBinaries
 )
@@ -37,8 +37,9 @@ $sourceRoot = (Resolve-Path -LiteralPath $StableSource).Path
 if (!$PreserveReleaseBinaries) {
     Push-Location $sourceRoot
     try {
-        if ($VerifyAudio) { & cmd.exe /d /c build.cmd --verify-audio }
-        else { & cmd.exe /d /c build.cmd }
+        $buildScript = Join-Path $sourceRoot 'build.cmd'
+        if ($VerifyAudio) { & cmd.exe /d /c "`"$buildScript`" --verify-audio" }
+        else { & cmd.exe /d /c "`"$buildScript`"" }
         if ($LASTEXITCODE -ne 0) { throw 'Could not build Spotify Radio.' }
     } finally { Pop-Location }
 }

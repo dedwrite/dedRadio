@@ -16,9 +16,9 @@ using System.Web.Script.Serialization;
 using System.Windows.Forms;
 using Microsoft.Win32;
 
-[assembly: AssemblyProduct("Spotify Radio Installer")]
-[assembly: AssemblyTitle("Spotify Radio Installer")]
-[assembly: AssemblyVersion("2.0.1.0")]
+[assembly: AssemblyProduct("dedRadio Installer")]
+[assembly: AssemblyTitle("dedRadio Installer")]
+[assembly: AssemblyVersion("2.0.1.1")]
 [assembly: AssemblyInformationalVersion(Brand.Version)]
 
 sealed class Engine : IDisposable
@@ -253,7 +253,7 @@ sealed class Setup : Form
 
     public Setup()
     {
-        Text = "Spotify Radio v" + Brand.Version;
+        Text = "dedRadio v" + Brand.Version;
         Icon = System.Drawing.Icon.ExtractAssociatedIcon(typeof(Setup).Assembly.Location);
         StartPosition = FormStartPosition.CenterScreen;
         SuspendLayout();
@@ -374,12 +374,12 @@ sealed class Setup : Form
         header.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Pixels(132)));
         var artwork = new PictureBox {
             Image = stationArtwork, SizeMode = PictureBoxSizeMode.Zoom, Dock = DockStyle.Fill,
-            Margin = Spacing(0, 0, 14, 6), TabStop = false, AccessibleName = "Spotify Radio"
+            Margin = Spacing(0, 0, 14, 6), TabStop = false, AccessibleName = "dedRadio"
         };
         header.Controls.Add(artwork, 0, 0);
         var heading = Table(1);
         heading.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        var title = Caption(new Label(), "Spotify Radio", 27, Foreground);
+        var title = Caption(new Label(), "dedRadio", 27, Foreground);
         title.Font = new Font("Segoe UI Semibold", 27);
         title.Margin = subtitle.Margin = Padding.Empty;
         Add(heading, title, 44);
@@ -675,8 +675,8 @@ sealed class Setup : Form
             return;
         }
         state.ForeColor = layout.viceHook || layout.vise ? Brand.Turquoise : Warning;
-        state.Text = layout.installed ? T("Spotify Radio installed with ", "Spotify Radio instalado con ") + LoaderLabel(layout.loader)
-            : T("Spotify Radio is not installed", "Spotify Radio sin instalar");
+        state.Text = layout.installed ? T("dedRadio installed with ", "dedRadio instalado con ") + LoaderLabel(layout.loader)
+            : T("dedRadio is not installed", "dedRadio sin instalar");
         loaderDetails.Text = LoaderSummary("vicehook") + Environment.NewLine + LoaderSummary("vise");
         if (layout.pending) loaderNotice.Text = T("Recover the interrupted operation before choosing a loader.", "Recupera la operación interrumpida antes de elegir un cargador.");
         else if (legacyYtm) loaderNotice.Text = T("A standalone YTMDesktop Spotify Radio variant is installed. Remove it with its original installer before installing this unified edition.",
@@ -1100,8 +1100,8 @@ sealed class Setup : Form
     {
         if (busy || layout == null) return;
         if (action == "uninstall" && MessageBox.Show(this,
-            T("Remove Spotify Radio from this runner? Original resources are restored only if this is the last verified owner and both original backups are available.",
-              "¿Desinstalar Spotify Radio de este runner? Los recursos originales se restauran solo si es el último propietario verificado y están disponibles los dos respaldos originales."),
+        T("Remove dedRadio from this runner? Original resources are restored only if this is the last verified owner and both original backups are available.",
+        "¿Desinstalar dedRadio de este runner? Los recursos originales se restauran solo si es el último propietario verificado y están disponibles los dos respaldos originales."),
             uninstall.Text, MessageBoxButtons.OKCancel, MessageBoxIcon.Question) != DialogResult.OK) return;
         if (action == "audio" && MessageBox.Show(this,
             Same(layout.sourceMode, "ytmdesktop")

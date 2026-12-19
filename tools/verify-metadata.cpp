@@ -20,6 +20,7 @@ constexpr uint32_t testTextProperty = 0xb5a7cd47;
 constexpr uint32_t testRawProperty = 0x6844ca32;
 std::vector<char> propertyEvents;
 std::vector<std::string> traceLines;
+uint64_t readCalls = 0;
 bool emitSynchronousRaw = true;
 void (*emitRawNotification)(uintptr_t) = nullptr;
 
@@ -35,6 +36,7 @@ bool sawTrace(const char* fragment) {
 
 template<class T>
 bool read(uintptr_t address, T& value) {
+    ++readCalls;
     SIZE_T bytes = 0;
     return address && ReadProcessMemory(GetCurrentProcess(), reinterpret_cast<const void*>(address),
         &value, sizeof(value), &bytes) && bytes == sizeof(value);
@@ -85,10 +87,9 @@ static_assert(offsetof(Widget, object) == 0);
 
 struct Layout {
     std::array<uint8_t, 0x12f0> context{};
-    std::array<uintptr_t, 600> registry{};
+    std::vector<uintptr_t> registry;
 
-    explicit Layout(uint32_t count = 8) {
-        assert(count <= registry.size());
+    explicit Layout(uint32_t count = 8) : registry(count) {
         field(context, 0x12e4, count);
         field(context, 0x12e8, reinterpret_cast<uintptr_t>(registry.data()));
     }
@@ -410,6 +411,121 @@ void verifyNativeStationRecognition() {
     desktop.store(nullptr);
 }
 
+void verifyLargeLiveRegistry() {
+    // LMB 0.7.0's runtime wheel registry contained 2219 entries, and the artist
+    // had not raised a property notification yet. Reproduce that layout: the
+    // indexed label and title are near the front, while the artist is last.
+    setStationSource(AudioSource::Mode::YTMusicDesktop);
+    DesktopBridge bridge{};
+    desktop.store(&bridge);
+    diagnosticSelected.store(true);
+    receiverOff.store(false);
+    previewSlot.store(UINT32_MAX);
+    traceLines.clear();
+
+    Layout large(2219);
+    Widget label(mediaTitle, 1999, "WKTT"), title(songTitle, 2001, "Old title");
+    Widget artist(artistName, 2218, "Old artist");
+    large.registry[1999] = label.address();
+    large.registry[2001] = title.address();
+    large.registry[2218] = artist.address();
+    label.notify(rawProperty);
+    title.notify(textProperty);
+    artistIndex.store(UINT32_MAX, std::memory_order_relaxed);
+    assert(label.shows("YT Music Radio") && artistIndex.load() == UINT32_MAX);
+
+    publish(bridge, u8"Canci\u00f3n \u266a", u8"Artista \u2014 \u6771\u4eac");
+    queueTrackChange(bridge, true);
+    readCalls = 0;
+    large.pass();
+    assert(title.shows(u8"Canci\u00f3n \u266a"));
+    assert(artist.shows(u8"Artista \u2014 \u6771\u4eac"));
+    assert(title.writes == 1 && artist.writes == 1);
+    assert(artistIndex.load() == 2218);
+    // The final diagnostic is emitted after title binding revalidates the
+    // recovered artist through the cached index, so its status is "indexed".
+    assert(sawTrace("artist[9cd9cb41]=2218/indexed"));
+    const uint64_t recoveryReads = readCalls;
+    // An empty slot costs one registry read; one pass over 2219 slots is the
+    // expensive baseline this regression test guards against.
+    assert(recoveryReads > 2000);
+
+    // A discovered index is cached. Periodic layout refreshes must use the
+    // indexed validation path rather than walking thousands of slots again.
+    readCalls = 0;
+    for (unsigned frame = 0; frame < 4; ++frame) large.pass(300);
+    const uint64_t cachedReads = readCalls;
+    assert(cachedReads < 1000 && cachedReads * 8 < recoveryReads);
+    assert(title.shows(u8"Canci\u00f3n \u266a") && artist.shows(u8"Artista \u2014 \u6771\u4eac"));
+    assert(title.writes == 1 && artist.writes == 1);
+
+    // The same large layout must pick up automatic and manual changes, clear
+    // an old artist when the next track supplies none, and repopulate it later.
+    publish(bridge, u8"\u6b21\u306e\u66f2 \u2014 \u266a", u8"\u0627\u0644\u0641\u0646\u0627\u0646");
+    queueTrackChange(bridge, true);
+    large.pass();
+    assert(title.shows(u8"\u6b21\u306e\u66f2 \u2014 \u266a") && artist.shows(u8"\u0627\u0644\u0641\u0646\u0627\u0646"));
+    assert(title.writes == 2 && artist.writes == 2);
+    publish(bridge, "Instrumental follow-up", "");
+    queueTrackChange(bridge, true);
+    large.pass();
+    assert(title.shows("Instrumental follow-up") && artist.shows(""));
+    assert(title.writes == 3 && artist.writes == 3);
+    publish(bridge, "Reconnected track", "Returning artist");
+    queueTrackChange(bridge, true);
+    large.pass();
+    assert(title.shows("Reconnected track") && artist.shows("Returning artist"));
+    assert(title.writes == 4 && artist.writes == 4);
+
+    // When no artist widget exists at any index, the supported single-line
+    // fallback still applies. Negative recovery is rate-limited so a genuinely
+    // absent widget does not turn every refresh into a full-table scan.
+    Layout sparse(2219);
+    sparse.registry[1999] = label.address();
+    sparse.registry[2001] = title.address();
+    publish(bridge, "Instrumental only", "Composer");
+    queueTrackChange(bridge, true);
+    readCalls = 0;
+    sparse.pass();
+    assert(title.shows("Instrumental only - Composer"));
+    assert(artist.shows("Returning artist"));
+    assert(title.writes == 5 && artist.writes == 4);
+    const uint64_t absentScanReads = readCalls;
+    assert(absentScanReads > 2000);
+    readCalls = 0;
+    sparse.pass(300);
+    assert(readCalls < 1000);
+    assert(title.shows("Instrumental only - Composer"));
+    assert(title.writes == 5 && artist.writes == 4);
+    std::printf("LMB 2219-slot regression metrics: first recovery reads=%llu; four cached refreshes reads=%llu; absent-artist recovery scan reads=%llu; throttled retry reads=%llu.\n",
+        static_cast<unsigned long long>(recoveryReads), static_cast<unsigned long long>(cachedReads),
+        static_cast<unsigned long long>(absentScanReads), static_cast<unsigned long long>(readCalls));
+
+    // Widening the bound must not turn recovery into an unbounded pointer walk.
+    // Above the defensive limit the original refusal behavior is retained.
+    DesktopBridge oversizedBridge{};
+    desktop.store(&oversizedBridge);
+    traceLines.clear();
+    Layout oversized(maxRecoverSlots + 1);
+    Widget oversizedLabel(mediaTitle, 1, "WKTT"), oversizedTitle(songTitle, 2, "Old title");
+    Widget oversizedArtist(artistName, 3, "Old artist");
+    oversized.registry[1] = oversizedLabel.address();
+    oversized.registry[2] = oversizedTitle.address();
+    oversized.registry[3] = oversizedArtist.address();
+    oversizedLabel.notify(rawProperty);
+    oversizedTitle.notify(textProperty);
+    artistIndex.store(UINT32_MAX, std::memory_order_relaxed);
+    publish(oversizedBridge, "Must not write", "Out of bounds");
+    queueTrackChange(oversizedBridge, true);
+    oversized.pass();
+    assert(oversizedTitle.shows("Old title") && oversizedArtist.shows("Old artist"));
+    assert(oversizedTitle.writes == 0 && oversizedArtist.writes == 0);
+    assert(sawTrace("artist[9cd9cb41]=4294967295/scan-limit"));
+
+    desktop.store(nullptr);
+    setStationSource(AudioSource::Mode::Spotify);
+}
+
 void verifySourceNames() {
     gameBase = 0x10000000;
     dispatchSite = gameBase + dispatchReturn;
@@ -535,7 +651,8 @@ int main() {
     verifySnapshot();
     verifyLayout();
     verifyNativeStationRecognition();
+    verifyLargeLiveRegistry();
     verifyPortableObserver();
     verifySourceNames();
-    std::puts("Native metadata PASS: 13 locale entries, three names from the installer INI, automatic and manual metadata changes, widget rebuilds, station isolation and ordered Text/RawText.");
+    std::puts("Native metadata PASS: 13 locale entries, three names from the installer INI, automatic and manual metadata changes, widget rebuilds, station isolation, ordered Text/RawText, 2219-slot recovery/caching, Unicode, partial metadata and single-line fallback.");
 }

@@ -64,7 +64,9 @@ int main() {
     host.resolve_native_name = resolve;
     if (load(&host, &info) != VISE_OK || registered != 1 || !callback) return 5;
     if (load(&host, &info) != VISE_ERR_ALREADY_REGISTERED || registered != 1) return 6;
-    if (info.name.len != 13 || std::memcmp(info.name.data, "Spotify Radio", 13)) return 7;
+    if (info.name.len != 8 || std::memcmp(info.name.data, "dedRadio", 8) ||
+        info.version.len != 15 || std::memcmp(info.version.data, "2.0.1-dedtype.1", 15) ||
+        info.author.len != 20 || std::memcmp(info.author.data, "dedtype / Alex Guale", 20)) return 7;
     callback(nullptr, 0.016);
     stop(&host);
     stop(&host);
